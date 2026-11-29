@@ -7,6 +7,7 @@
 #    ./install.sh home       only your files, scripts, extensions, settings
 #    ./install.sh system     only system tweaks (disks, boot logo, login screen...)
 #    ./install.sh speed      only speed fixes - safe on any Ubuntu 22.04 PC
+#    ./install.sh updates    only automatic security updates (Ubuntu + Chrome)
 #
 #  When it finishes: RESTART the PC. Extensions switch on at next login.
 #  Made for Ubuntu 22.04 / GNOME 42 only.
@@ -24,6 +25,19 @@ grep -q 'jammy' /etc/os-release || { echo "This is for Ubuntu 22.04 only. Stoppi
 [ "$EUID" -ne 0 ] || { echo "Run as your normal user (not sudo). It will ask for the password."; exit 1; }
 sudo -v || exit 1
 ( while true; do sudo -n true; sleep 50; kill -0 "$$" 2>/dev/null || exit; done ) 2>/dev/null &
+
+auto_updates() {  # security updates (Ubuntu + Chrome) on; nothing else is changed
+[ -f /etc/apt/apt.conf.d/20auto-upgrades ] && sudo cp -n /etc/apt/apt.conf.d/20auto-upgrades /etc/apt/apt.conf.d/20auto-upgrades.bak
+sudo tee /etc/apt/apt.conf.d/20auto-upgrades >/dev/null <<'EOF'
+APT::Periodic::Update-Package-Lists "1";
+APT::Periodic::Download-Upgradeable-Packages "0";
+APT::Periodic::AutocleanInterval "7";
+APT::Periodic::Unattended-Upgrade "1";
+EOF
+# Chrome only updates through apt on Linux: let security auto-updates include it.
+echo 'Unattended-Upgrade::Origins-Pattern { "origin=Google LLC"; };' | sudo tee /etc/apt/apt.conf.d/51chrome-auto >/dev/null
+sudo systemctl enable --now apt-daily.timer apt-daily-upgrade.timer 2>/dev/null
+}
 
 # ---------------------------------------------------------------------
 if want apps; then
@@ -208,16 +222,7 @@ sudo systemctl disable --now cups-browsed.service 2>/dev/null; echo "  + network
 # run at the lowest CPU/disk priority, so you never feel them.
 sudo systemctl disable --now fwupd-refresh.timer update-notifier-download.timer update-notifier-motd.timer 2>/dev/null
 echo "  + firmware checks + update popup off"
-sudo systemctl enable --now apt-daily.timer apt-daily-upgrade.timer 2>/dev/null
-[ -f /etc/apt/apt.conf.d/20auto-upgrades ] && sudo cp -n /etc/apt/apt.conf.d/20auto-upgrades /etc/apt/apt.conf.d/20auto-upgrades.bak
-sudo tee /etc/apt/apt.conf.d/20auto-upgrades >/dev/null <<'EOF'
-APT::Periodic::Update-Package-Lists "1";
-APT::Periodic::Download-Upgradeable-Packages "0";
-APT::Periodic::AutocleanInterval "7";
-APT::Periodic::Unattended-Upgrade "1";
-EOF
-# Chrome only updates through apt on Linux: let security auto-updates include it.
-echo 'Unattended-Upgrade::Origins-Pattern { "origin=Google LLC"; };' | sudo tee /etc/apt/apt.conf.d/51chrome-auto >/dev/null
+auto_updates
 for s in apt-daily apt-daily-upgrade; do
   sudo mkdir -p "/etc/systemd/system/$s.service.d"
   printf '[Service]\nNice=19\nIOSchedulingClass=idle\nCPUWeight=10\n' | sudo tee "/etc/systemd/system/$s.service.d/low-priority.conf" >/dev/null
@@ -228,6 +233,16 @@ sudo snap refresh --unhold >/dev/null 2>&1; sudo snap set system refresh.timer=s
 
 step "Speed: faster compressed swap (zram)"
 echo 'vm.page-cluster = 0' | sudo tee /etc/sysctl.d/99-zram-speed.conf >/dev/null && sudo sysctl -q -p /etc/sysctl.d/99-zram-speed.conf && echo "  + vm.page-cluster = 0"
+fi
+
+# ---------------------------------------------------------------------
+if [ "$PART" = updates ]; then   # already part of "speed" and "all"
+step "Automatic security updates (Ubuntu + Chrome)"
+dpkg -s unattended-upgrades >/dev/null 2>&1 || { sudo apt-get update; sudo apt-get install -y unattended-upgrades; }
+auto_updates
+echo "  + security updates (Ubuntu + Chrome) automatic"
+systemctl is-enabled apt-daily.timer apt-daily-upgrade.timer
+exit 0
 fi
 
 echo

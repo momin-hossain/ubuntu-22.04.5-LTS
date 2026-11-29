@@ -16,6 +16,7 @@ Everything is saved here so a fresh install can be rebuilt with one command.
 | Only my files, extensions, settings | `./install.sh home` |
 | Only system tweaks (disks, boot logo, login screen) | `./install.sh system` |
 | **Only speed fixes** (any Ubuntu 22.04 PC, keeps its own files/settings) | `./install.sh speed` then log out → log in |
+| **Only automatic security updates** (Ubuntu + Chrome; any Ubuntu 22.04 PC) | `./install.sh updates` |
 
 On a new PC, also make a new GitHub SSH key: `ssh-keygen -t ed25519 -C "momin-hossain"` and add `~/.ssh/id_ed25519.pub` on GitHub.
 Not stored here on purpose: SSH keys, passwords, keyring, Chrome profile, tokens, wallpapers.
