@@ -17,6 +17,7 @@ Everything is saved here so a fresh install can be rebuilt with one command.
 | Only system tweaks (disks, boot logo, login screen) | `./install.sh system` |
 | **Only speed fixes** (any Ubuntu 22.04 PC, keeps its own files/settings) | `./install.sh speed` then log out → log in |
 | **Only automatic security updates** (Ubuntu + Chrome; any Ubuntu 22.04 PC) | `./install.sh updates` |
+| **Only Files previews** (video/photo/cover-art previews, Mac style; any Ubuntu 22.04 PC) | `./install.sh previews` |
 
 On a new PC, also make a new GitHub SSH key: `ssh-keygen -t ed25519 -C "momin-hossain"` and add `~/.ssh/id_ed25519.pub` on GitHub.
 Not stored here on purpose: SSH keys, passwords, keyring, Chrome profile, tokens, wallpapers.
@@ -58,6 +59,21 @@ Menus open on **click only**, not on mouse hover.
 - Sidebar: **Volume D / E / F** (Windows drives, mounted at `/mnt/D`, `/mnt/E`, `/mnt/F`) and shortcuts **Atysan, Ejazah, KatsanaTech**.
 - Right-click a picture → **Scripts → Set as Lock Screen**.
 - Right-click → **Scripts → Lock Screen - Random Pictures** = random picture every unlock.
+- **Previews like a Mac**: videos show a frame from the video, MP3s show their cover art (if the file has one), `.webp` pictures show too. Rounded corners, thin border, soft shadow. No film-strip dots.
+- Select any file and press **Space** = quick look. Videos and songs play right there (no VLC). Space again closes it.
+- Previews are made for files up to 4 GB (Ubuntu's default 50 MB skipped most videos).
+- **Ctrl + Plus / Minus** = bigger / smaller icons. If a preview looks old: **Ctrl + R**.
+
+#### How the previews work
+| Part | What it does |
+|---|---|
+| `ffmpegthumbnailer` | Takes a frame from the video (15% in, skips black intros) or the MP3's built-in cover |
+| `/usr/local/bin/mac-thumb` | Rounds the corners, adds border + shadow. Must be under `/usr`: Files makes previews in a sandbox that can't see the home folder |
+| `~/.local/share/thumbnailers/*.thumbnailer` | Tell Files to use `mac-thumb` for video, audio and `.webp` |
+| `~/.local/lib/nautilus-nofilm.so` | Files 42 paints its own film holes on every video preview. This tiny add-on (source: `~/.local/share/mac-thumb/src/nautilus-nofilm.c`) stops just that one image from loading. Only Files loads it |
+| `~/.local/share/dbus-1/services/org.gnome.Nautilus.service`, `~/.local/bin/nautilus` | Start Files with that add-on, from the dock, menus or terminal |
+
+`webp-pixbuf-loader` does not exist for Ubuntu 22.04, so `.webp` previews go through `ffmpegthumbnailer` too.
 
 ### Lock screen and login screen
 - Wallpapers come from **E:\Wallpaper** (`/mnt/E/Wallpaper`), a new random one each unlock.
@@ -116,6 +132,8 @@ New or changed extensions only load after **log out → log in**.
 | File search inside files (Tracker) | `systemctl --user unmask tracker-miner-fs-3.service tracker-extract-3.service` then log out/in |
 | Auto-updates fully off | `sudo systemctl disable --now apt-daily.timer apt-daily-upgrade.timer && sudo snap refresh --hold` |
 | Network printer auto-discovery back | `sudo systemctl enable --now cups-browsed` |
+| Film-strip dots on video previews back | `rm ~/.local/share/dbus-1/services/org.gnome.Nautilus.service ~/.local/bin/nautilus && killall nautilus` |
+| Ubuntu's default previews (no Mac style) | `rm ~/.local/share/thumbnailers/*.thumbnailer && rm -rf ~/.cache/thumbnails && killall nautilus` |
 | A speed-off widget back | `gnome-extensions enable netspeed@momen` (or `sysmon@momen`, `desktop-clocks@momen`) |
 
 Every system file the install script replaces is backed up next to it as `*.bak`.

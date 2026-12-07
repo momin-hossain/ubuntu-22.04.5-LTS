@@ -1,0 +1,4 @@
+[Thumbnailer Entry]
+TryExec=/usr/local/bin/mac-thumb
+Exec=/usr/local/bin/mac-thumb audio %i %o %s
+MimeType=audio/mpeg;audio/mp3;audio/x-mp3;audio/flac;audio/x-flac;audio/mp4;audio/x-m4a;audio/ogg;
