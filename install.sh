@@ -141,13 +141,25 @@ if gcc -O2 -shared -fPIC -o "$HOME/.local/lib/nautilus-nofilm.so" "$R/home/.loca
   sed "s|/home/[^/]*/|$HOME/|" "$R/home/.local/share/dbus-1/services/org.gnome.Nautilus.service" \
     > "$HOME/.local/share/dbus-1/services/org.gnome.Nautilus.service"
   cp "$R/home/.local/bin/nautilus" "$HOME/.local/bin/nautilus" && chmod +x "$HOME/.local/bin/nautilus"
-  echo "  + no film holes on video previews"
+  echo "  + no film holes on video previews, no Recent / Starred in the sidebar"
 fi
 gsettings set org.gnome.nautilus.preferences show-image-thumbnails 'always'
 gsettings set org.gnome.nautilus.preferences thumbnail-limit 4096   # MB; default 50 skipped most videos
 rm -rf "$HOME/.cache/thumbnails"
 nautilus -q 2>/dev/null; killall -q nautilus
 echo "  + previews for files up to 4 GB; old previews cleared"
+fi
+
+# ---------------------------------------------------------------------
+if want home || want previews; then
+step "Files: This PC (drives with free space, like Windows)"
+# ~/This PC shows each drive with a usage bar and "183 GB free of 310 GB";
+# the sidebar shows "D:  183 GB free". drive-space.timer refreshes it every minute.
+cp "$R/home/.local/bin/drive-space" "$HOME/.local/bin/" && chmod +x "$HOME/.local/bin/drive-space"
+mkdir -p "$HOME/.config/systemd/user"
+cp "$R"/home/.config/systemd/user/drive-space.{service,timer} "$HOME/.config/systemd/user/"
+systemctl --user daemon-reload
+systemctl --user enable --now drive-space.timer >/dev/null 2>&1 && "$HOME/.local/bin/drive-space" && echo "  + This PC"
 fi
 
 # ---------------------------------------------------------------------

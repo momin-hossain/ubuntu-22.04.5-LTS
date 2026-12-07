@@ -56,7 +56,8 @@ Menus open on **click only**, not on mouse hover.
 - **Start Work** button: opens Chrome + VS Code (full screen) + starts Apache and MySQL.
 
 ### Files (file manager)
-- Sidebar: **Volume D / E / F** (Windows drives, mounted at `/mnt/D`, `/mnt/E`, `/mnt/F`) and shortcuts **Atysan, Ejazah, KatsanaTech**.
+- Sidebar: **This PC**, shortcuts **Atysan, Ejazah, KatsanaTech**, and the Windows drives **D / E / F** (mounted at `/mnt/D`, `/mnt/E`, `/mnt/F`) named with their free space, e.g. **D:  183 GB free**. No Recent / Starred.
+- **This PC** (`~/This PC`): every drive like Windows, a usage bar on the icon (blue, red at 90% full) and the name **D:  183 GB free of 310 GB**. Click = open the drive. Refreshed every minute by `drive-space.timer`; update now: `drive-space`.
 - Right-click a picture → **Scripts → Set as Lock Screen**.
 - Right-click → **Scripts → Lock Screen - Random Pictures** = random picture every unlock.
 - **Previews like a Mac**: videos show a frame from the video, MP3s show their cover art (if the file has one), `.webp` pictures show too. Rounded corners, thin border, soft shadow. No film-strip dots.
@@ -70,7 +71,7 @@ Menus open on **click only**, not on mouse hover.
 | `ffmpegthumbnailer` | Takes a frame from the video (15% in, skips black intros) or the MP3's built-in cover |
 | `/usr/local/bin/mac-thumb` | Rounds the corners, adds border + shadow. Must be under `/usr`: Files makes previews in a sandbox that can't see the home folder |
 | `~/.local/share/thumbnailers/*.thumbnailer` | Tell Files to use `mac-thumb` for video, audio and `.webp` |
-| `~/.local/lib/nautilus-nofilm.so` | Files 42 paints its own film holes on every video preview. This tiny add-on (source: `~/.local/share/mac-thumb/src/nautilus-nofilm.c`) stops just that one image from loading. Only Files loads it |
+| `~/.local/lib/nautilus-nofilm.so` | Files 42 paints its own film holes on every video preview. This tiny add-on (source: `~/.local/share/mac-thumb/src/nautilus-nofilm.c`) stops just that one image from loading. It also hides **Recent** and **Starred** in the sidebar (Files has no setting for them). Only Files loads it |
 | `~/.local/share/dbus-1/services/org.gnome.Nautilus.service`, `~/.local/bin/nautilus` | Start Files with that add-on, from the dock, menus or terminal |
 
 `webp-pixbuf-loader` does not exist for Ubuntu 22.04, so `.webp` previews go through `ffmpegthumbnailer` too.
@@ -132,7 +133,8 @@ New or changed extensions only load after **log out → log in**.
 | File search inside files (Tracker) | `systemctl --user unmask tracker-miner-fs-3.service tracker-extract-3.service` then log out/in |
 | Auto-updates fully off | `sudo systemctl disable --now apt-daily.timer apt-daily-upgrade.timer && sudo snap refresh --hold` |
 | Network printer auto-discovery back | `sudo systemctl enable --now cups-browsed` |
-| Film-strip dots on video previews back | `rm ~/.local/share/dbus-1/services/org.gnome.Nautilus.service ~/.local/bin/nautilus && killall nautilus` |
+| This PC + free space in the sidebar off | `systemctl --user disable --now drive-space.timer && drive-space --off` |
+| Film-strip dots on video previews back (also brings Recent / Starred back) | `rm ~/.local/share/dbus-1/services/org.gnome.Nautilus.service ~/.local/bin/nautilus && killall nautilus` |
 | Ubuntu's default previews (no Mac style) | `rm ~/.local/share/thumbnailers/*.thumbnailer && rm -rf ~/.cache/thumbnails && killall nautilus` |
 | A speed-off widget back | `gnome-extensions enable netspeed@momen` (or `sysmon@momen`, `desktop-clocks@momen`) |
 

@@ -1,0 +1,154 @@
+#!/usr/bin/python3 -I
+"""drive-space - Windows-style "This PC" for Files (Nautilus 42).
+
+  ~/This PC   one icon per disk. The icon is a drive with a usage bar drawn under it
+              (blue, red when 90% full) and the name says the space, Windows style:
+                  "D:  183 GB free of 310 GB"      (click = open the drive)
+  sidebar     "This PC" on top; D/E/F named "D:  183 GB free"
+
+Only changes what changed, so Files just refreshes. Run every minute by
+~/.config/systemd/user/drive-space.timer.
+    drive-space          update now
+    drive-space --off    remove This PC, plain sidebar names back ("Volume D")
+"""
+import os, re, shutil, subprocess, sys, urllib.parse
+
+HOME = os.path.expanduser("~")
+BM = f"{HOME}/.config/gtk-3.0/bookmarks"
+PC = f"{HOME}/This PC"
+PC_URI = "file://" + urllib.parse.quote(PC)
+ICONS = f"{HOME}/.cache/drive-space"          # generated drive icons
+BASE_ICON = next((p for p in (
+    "/usr/share/icons/Yaru/256x256@2x/devices/drive-harddisk.png",
+    "/usr/share/icons/Yaru/256x256/devices/drive-harddisk.png",
+    "/usr/share/icons/Adwaita/256x256/devices/drive-harddisk.png") if os.path.exists(p)), None)
+PC_ICON = "/usr/share/icons/Yaru/256x256/devices/computer.png"
+GiB = 1024 ** 3
+
+
+def gb(n):
+    return round(n / GiB)
+
+
+def usage(path):
+    st = os.statvfs(path)
+    size, free = st.f_blocks * st.f_frsize, st.f_bavail * st.f_frsize
+    return (size, free, round((size - free) * 100 / size)) if size else None
+
+
+def gio_icon(path, uri):
+    subprocess.run(["gio", "set", "-t", "string", path, "metadata::custom-icon", uri],
+                   capture_output=True)
+
+
+def make_icon(key, pct):
+    """Drive picture + Windows-like usage bar. New file name per value, so Files reloads it."""
+    os.makedirs(ICONS, exist_ok=True)
+    out = f"{ICONS}/{key}-{pct}.png"
+    if os.path.exists(out) or not BASE_ICON:
+        return out if os.path.exists(out) else None
+    from PIL import Image, ImageDraw
+    S = 256
+    img = Image.new("RGBA", (S, S), (0, 0, 0, 0))
+    # bar on top: Files puts its link arrow bottom-right, so it never covers the bar
+    ss = 4                                          # supersample for smooth edges
+    bar = Image.new("RGBA", (S * ss, 64 * ss), (0, 0, 0, 0))
+    d = ImageDraw.Draw(bar)
+    x0, x1, h, r = 8 * ss, (S - 8) * ss, 60 * ss, 12 * ss
+    d.rounded_rectangle((x0, 0, x1, h), r, fill=(60, 60, 60, 255), outline=(160, 160, 160, 255), width=3 * ss)
+    fill = (218, 59, 1, 255) if pct >= 90 else (38, 160, 218, 255)
+    w = int((x1 - x0 - 10 * ss) * pct / 100)
+    if w > 0:
+        d.rounded_rectangle((x0 + 5 * ss, 5 * ss, x0 + 5 * ss + max(w, 2 * r), h - 5 * ss), r - 2 * ss, fill=fill)
+    img.alpha_composite(bar.resize((S, 64), Image.LANCZOS), (0, 0))
+    drive = Image.open(BASE_ICON).convert("RGBA").resize((180, 180), Image.LANCZOS)
+    img.alpha_composite(drive, ((S - 180) // 2, 74))
+    img.save(out)
+    for f in os.listdir(ICONS):                    # drop old versions of this drive
+        if f.startswith(f"{key}-") and f != os.path.basename(out):
+            os.remove(f"{ICONS}/{f}")
+    return out
+
+
+def read_bm():
+    with open(BM, encoding="utf-8") as f:
+        return f.read().splitlines()
+
+
+def write_if_changed(path, lines):
+    text = "\n".join(lines) + "\n"
+    try:
+        if open(path, encoding="utf-8").read() == text:
+            return
+    except FileNotFoundError:
+        pass
+    with open(path, "w", encoding="utf-8") as f:   # same inode: Files notices the change
+        f.write(text)
+
+
+def main():
+    if not os.path.exists(BM):
+        return
+    lines = read_bm()
+    letters = [m.group(1) for l in lines if (m := re.match(r"file:///mnt/(\w)(?: |$)", l))]
+
+    if "--off" in sys.argv:
+        out = [l for l in lines if l.split(" ", 1)[0] != PC_URI]
+        out = [re.sub(r"^(file:///mnt/(\w))(?: .*)?$", r"\1 Volume \2", l) for l in out]
+        write_if_changed(BM, out)
+        if os.path.isdir(PC):
+            for x in os.listdir(PC):               # only our links; never real files
+                if os.path.islink(f"{PC}/{x}"):
+                    os.remove(f"{PC}/{x}")
+            try:
+                os.rmdir(PC)
+            except OSError:
+                pass
+        shutil.rmtree(ICONS, ignore_errors=True)
+        return
+
+    # ---- ~/This PC ----
+    drives = [("C", "Ubuntu", "/")] + [(l, f"Volume {l}", f"/mnt/{l}") for l in letters]
+    os.makedirs(PC, exist_ok=True)
+    want = {}
+    for key, name, path in drives:
+        if path != "/" and not os.path.ismount(path):
+            want[f"{name}  (not connected)"] = (path, None)
+            continue
+        u = usage(path)
+        label = "Ubuntu" if path == "/" else f"{key}:"
+        if not u:
+            want[name] = (path, None)
+            continue
+        size, free, pct = u
+        want[f"{label}  {gb(free)} GB free of {gb(size)} GB"] = (path, make_icon(key, pct))
+    for f in os.listdir(PC):
+        p = f"{PC}/{f}"
+        if os.path.islink(p) and f not in want:
+            os.remove(p)
+    for n, (target, icon) in want.items():
+        p = f"{PC}/{n}"
+        if not os.path.islink(p):
+            os.symlink(target, p)
+        if icon:
+            gio_icon(p, "file://" + icon)
+    if os.path.exists(PC_ICON):
+        gio_icon(PC, "file://" + PC_ICON)
+
+    # ---- sidebar ----
+    out = [f"{PC_URI} This PC"]
+    for l in lines:
+        uri = l.split(" ", 1)[0]
+        if uri == PC_URI:
+            continue
+        m = re.match(r"file:///mnt/(\w)$", uri)
+        if m:
+            k, path = m.group(1), uri[7:]
+            u = usage(path) if os.path.ismount(path) else None
+            l = f"{uri} {k}:  {gb(u[1])} GB free" + ("  ⚠" if u[2] >= 90 else "") if u else f"{uri} Volume {k}"
+        out.append(l)
+    write_if_changed(BM, out)
+
+
+if __name__ == "__main__":
+    main()
