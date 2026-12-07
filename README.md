@@ -61,6 +61,7 @@ Menus open on **click only**, not on mouse hover.
 - Right-click a picture → **Scripts → Set as Lock Screen**.
 - Right-click → **Scripts → Lock Screen - Random Pictures** = random picture every unlock.
 - **Previews like a Mac**: videos show a frame from the video, MP3s show their cover art (if the file has one), `.webp` pictures show too. Rounded corners, thin border, soft shadow. No film-strip dots.
+- **Trash** shows previews too (made a few seconds after you delete something, by `trash-thumbs`). If one is still a plain icon, reopen the Trash.
 - Select any file and press **Space** = quick look. Videos and songs play right there (no VLC). Space again closes it.
 - Previews are made for files up to 4 GB (Ubuntu's default 50 MB skipped most videos).
 - **Ctrl + Plus / Minus** = bigger / smaller icons. If a preview looks old: **Ctrl + R**.
@@ -134,6 +135,7 @@ New or changed extensions only load after **log out → log in**.
 | Auto-updates fully off | `sudo systemctl disable --now apt-daily.timer apt-daily-upgrade.timer && sudo snap refresh --hold` |
 | Network printer auto-discovery back | `sudo systemctl enable --now cups-browsed` |
 | This PC + free space in the sidebar off | `systemctl --user disable --now drive-space.timer && drive-space --off` |
+| Trash previews off | `systemctl --user disable --now trash-thumbs.path` |
 | Film-strip dots on video previews back (also brings Recent / Starred back) | `rm ~/.local/share/dbus-1/services/org.gnome.Nautilus.service ~/.local/bin/nautilus && killall nautilus` |
 | Ubuntu's default previews (no Mac style) | `rm ~/.local/share/thumbnailers/*.thumbnailer && rm -rf ~/.cache/thumbnails && killall nautilus` |
 | A speed-off widget back | `gnome-extensions enable netspeed@momen` (or `sysmon@momen`, `desktop-clocks@momen`) |

@@ -1,0 +1,9 @@
+[Unit]
+Description=Make Trash previews when something is put in the Trash
+[Path]
+PathChanged=%h/.local/share/Trash/files
+PathChanged=/mnt/D/.Trash-1000/files
+PathChanged=/mnt/E/.Trash-1000/files
+PathChanged=/mnt/F/.Trash-1000/files
+[Install]
+WantedBy=default.target

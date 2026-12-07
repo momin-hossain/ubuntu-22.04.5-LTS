@@ -1,0 +1,5 @@
+[Unit]
+Description=Previews inside the Trash
+[Service]
+Type=oneshot
+ExecStart=%h/.local/bin/trash-thumbs

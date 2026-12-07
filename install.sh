@@ -163,6 +163,17 @@ systemctl --user enable --now drive-space.timer >/dev/null 2>&1 && "$HOME/.local
 fi
 
 # ---------------------------------------------------------------------
+if want home || want previews; then
+step "Files: previews inside the Trash"
+# Trash items are trash:///... which thumbnailers can't open; trash-thumbs makes the
+# preview from the real file. trash-thumbs.path runs it when something is trashed.
+cp "$R/home/.local/bin/trash-thumbs" "$HOME/.local/bin/" && chmod +x "$HOME/.local/bin/trash-thumbs"
+cp "$R"/home/.config/systemd/user/trash-thumbs.{service,path} "$HOME/.config/systemd/user/"
+systemctl --user daemon-reload
+systemctl --user enable --now trash-thumbs.path >/dev/null 2>&1 && "$HOME/.local/bin/trash-thumbs" && echo "  + Trash previews"
+fi
+
+# ---------------------------------------------------------------------
 if want system; then
 S="$R/system"
 put() {  # put <absolute path>  -> copy from backup to system, keep .bak

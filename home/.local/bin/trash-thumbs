@@ -1,0 +1,47 @@
+#!/usr/bin/python3 -I
+"""trash-thumbs - previews (pictures, videos, cover art) inside Files' Trash.
+
+Files names Trash items trash:///..., which the thumbnailers can't open, so every
+preview there failed. This makes each preview from the item's real file and saves
+it under its trash:/// name, where Files looks for it.
+Run by trash-thumbs.path whenever something is put in a Trash folder.
+"""
+import hashlib, os
+import gi
+gi.require_version("GnomeDesktop", "3.0")
+from gi.repository import GnomeDesktop, Gio
+
+FAIL_DIR = os.path.expanduser("~/.cache/thumbnails/fail/gnome-thumbnail-factory")
+ATTRS = "standard::name,standard::content-type,standard::target-uri,time::modified"
+
+
+def main():
+    fac = GnomeDesktop.DesktopThumbnailFactory.new(GnomeDesktop.DesktopThumbnailSize.LARGE)
+    trash = Gio.File.new_for_uri("trash:///")
+    try:
+        items = trash.enumerate_children(ATTRS, Gio.FileQueryInfoFlags.NONE, None)
+    except Exception:
+        return
+    for info in items:
+        mime = info.get_content_type() or ""
+        if not mime.startswith(("image/", "video/", "audio/")):
+            continue
+        uri = trash.get_child(info.get_name()).get_uri()
+        target = info.get_attribute_string("standard::target-uri")
+        mtime = info.get_attribute_uint64("time::modified")
+        if not target or fac.lookup(uri, mtime) or fac.has_valid_failed_thumbnail(uri, mtime):
+            continue
+        if not fac.can_thumbnail(target, mime, mtime):
+            continue
+        # Files may already have tried (and failed) under the trash name: clear that
+        fail = os.path.join(FAIL_DIR, hashlib.md5(uri.encode()).hexdigest() + ".png")
+        if os.path.exists(fail):
+            os.remove(fail)
+        try:
+            fac.save_thumbnail(fac.generate_thumbnail(target, mime), uri, mtime)
+        except Exception:
+            fac.create_failed_thumbnail(uri, mtime)   # e.g. MP3 without cover: don't retry
+
+
+if __name__ == "__main__":
+    main()
