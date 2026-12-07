@@ -1,0 +1,4 @@
+[Thumbnailer Entry]
+TryExec=/usr/local/bin/mac-thumb
+Exec=/usr/local/bin/mac-thumb image %i %o %s
+MimeType=image/webp;

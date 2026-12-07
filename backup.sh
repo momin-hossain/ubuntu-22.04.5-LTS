@@ -30,6 +30,9 @@ cp_home .local/share/gnome-shell/extensions
 cp_home .local/bin
 cp_home .local/share/nautilus/scripts
 cp_home .config/nautilus/scripts-accels
+cp_home .local/share/thumbnailers
+cp_home .local/share/dbus-1/services
+cp_home .local/share/mac-thumb/src
 cp_home .local/share/icons/Momen
 cp_home .config/autostart
 cp_home .config/systemd/user
@@ -68,6 +71,7 @@ cp_sys /etc/gdm3/greeter.dconf-defaults
 cp_sys /etc/bluetooth/main.conf
 cp_sys /etc/systemd/logind.conf
 cp_sys /usr/local/sbin/set-login-bg
+cp_sys /usr/local/bin/mac-thumb
 cp_sys /usr/share/plymouth/themes/hp-spinner
 cp_sys /etc/modprobe.d/blacklist-nouveau.conf
 cp_sys /etc/udev/rules.d/80-nvidia-pm.rules

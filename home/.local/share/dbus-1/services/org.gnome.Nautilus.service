@@ -1,0 +1,3 @@
+[D-BUS Service]
+Name=org.gnome.Nautilus
+Exec=/usr/bin/env LD_PRELOAD=/home/momen/.local/lib/nautilus-nofilm.so /usr/bin/nautilus --gapplication-service

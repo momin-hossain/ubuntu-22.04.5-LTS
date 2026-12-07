@@ -1,0 +1,4 @@
+#!/bin/sh
+# Files (Nautilus) without its built-in film holes on video thumbnails.
+# The add-on is built from ~/.local/share/mac-thumb/src by install.sh.
+LD_PRELOAD="$HOME/.local/lib/nautilus-nofilm.so" exec /usr/bin/nautilus "$@"

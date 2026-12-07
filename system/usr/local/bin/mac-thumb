@@ -1,0 +1,58 @@
+#!/usr/bin/python3 -I
+"""macOS-Finder-style thumbnails for Nautilus: rounded corners, hairline border, soft shadow.
+Usage: mac-thumb <video|audio|image> <input> <output.png> <size>"""
+import os, subprocess, sys
+from PIL import Image, ImageDraw, ImageFilter
+
+kind, src, out, size = sys.argv[1], sys.argv[2], sys.argv[3], int(sys.argv[4])
+tmp = out + ".src.png"
+try:
+    if kind == "image":
+        try:
+            img = Image.open(src); img.load()
+        except Exception:
+            subprocess.run(["ffmpegthumbnailer", "-i", src, "-o", tmp, "-s", "0", "-c", "png"], check=True, capture_output=True)
+            img = Image.open(tmp)
+    else:
+        cmd = ["ffmpegthumbnailer", "-i", src, "-o", tmp, "-s", "0", "-c", "png"]
+        if kind == "audio":
+            cmd.append("-m")          # embedded cover art only; no art -> fail -> normal icon
+        else:
+            cmd += ["-t", "15"]       # frame at 15% in: skips black intros
+        subprocess.run(cmd, check=True, capture_output=True)
+        img = Image.open(tmp)
+        if img.size[0] < 2 or img.size[1] < 2:
+            sys.exit(1)
+    img = img.convert("RGBA")
+
+    pad = max(3, size // 32)                     # room for the shadow
+    inner = size - 2 * pad
+    img.thumbnail((inner, inner), Image.LANCZOS)
+    w, h = img.size
+    r = max(4, round(min(w, h) * 0.07))          # corner radius
+
+    # supersampled rounded mask for smooth edges
+    ss = 4
+    mask = Image.new("L", (w * ss, h * ss), 0)
+    ImageDraw.Draw(mask).rounded_rectangle((0, 0, w * ss - 1, h * ss - 1), r * ss, fill=255)
+    mask = mask.resize((w, h), Image.LANCZOS)
+
+    card = Image.new("RGBA", (w, h), (0, 0, 0, 0))
+    card.paste(img, (0, 0), mask)
+    # hairline border like Finder
+    border = Image.new("RGBA", (w * ss, h * ss), (0, 0, 0, 0))
+    ImageDraw.Draw(border).rounded_rectangle((0, 0, w * ss - 1, h * ss - 1), r * ss,
+                                             outline=(0, 0, 0, 60), width=ss)
+    card = Image.alpha_composite(card, border.resize((w, h), Image.LANCZOS))
+
+    W, H = w + 2 * pad, h + 2 * pad
+    shadow = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+    sm = Image.new("L", (W, H), 0)
+    sm.paste(mask.point(lambda v: int(v * 0.45)), (pad, pad + max(1, pad // 3)))
+    sm = sm.filter(ImageFilter.GaussianBlur(pad / 2))
+    shadow.putalpha(sm)
+    shadow.alpha_composite(card, (pad, pad))
+    shadow.save(out, "PNG")
+finally:
+    if os.path.exists(tmp):
+        os.remove(tmp)

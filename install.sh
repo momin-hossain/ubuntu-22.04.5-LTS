@@ -8,6 +8,7 @@
 #    ./install.sh system     only system tweaks (disks, boot logo, login screen...)
 #    ./install.sh speed      only speed fixes - safe on any Ubuntu 22.04 PC
 #    ./install.sh updates    only automatic security updates (Ubuntu + Chrome)
+#    ./install.sh previews   only Files video/photo previews (Mac style, no film holes)
 #
 #  When it finishes: RESTART the PC. Extensions switch on at next login.
 #  Made for Ubuntu 22.04 / GNOME 42 only.
@@ -45,7 +46,7 @@ step "Apt packages"
 sudo apt update
 sudo apt install -y curl wget git rsync jq wmctrl zenity imagemagick inotify-tools net-tools \
   ldmtool ntfs-3g ibus-avro ksnip gnome-screenshot gnome-tweaks gnome-shell-extension-manager \
-  gnome-session-canberra dconf-cli libglib2.0-bin build-essential
+  gnome-session-canberra dconf-cli libglib2.0-bin build-essential ffmpegthumbnailer gnome-sushi python3-pil
 if [ -f "$R/packages/apt-manual.txt" ]; then
   apt-cache --generate pkgnames | sort -u > /tmp/avail.txt
   comm -12 "$R/packages/apt-manual.txt" /tmp/avail.txt > /tmp/want.txt
@@ -122,6 +123,31 @@ step "GNOME settings (dock, top bar, shortcuts, keyboard, extensions)"
 
 step "Clock format (24 Sep 11:21:45 PM)"
 sudo locale-gen en_GB.UTF-8 >/dev/null && sudo update-locale LC_TIME=en_GB.UTF-8
+fi
+
+# ---------------------------------------------------------------------
+if want home || want previews; then
+step "Files: video, photo and cover-art previews (Mac style)"
+# Ubuntu has no video thumbnailer once totem is gone. ffmpegthumbnailer makes the
+# frame; /usr/local/bin/mac-thumb rounds the corners and adds a border + shadow.
+# It must live under /usr: Files runs thumbnailers in a sandbox that can't see ~.
+dpkg -s ffmpegthumbnailer gnome-sushi python3-pil >/dev/null 2>&1 || sudo apt install -y ffmpegthumbnailer gnome-sushi python3-pil
+sudo install -m 755 "$R/system/usr/local/bin/mac-thumb" /usr/local/bin/mac-thumb && echo "  + /usr/local/bin/mac-thumb"
+mkdir -p "$HOME/.local/share/thumbnailers" "$HOME/.local/share/dbus-1/services" "$HOME/.local/bin" "$HOME/.local/lib"
+cp "$R"/home/.local/share/thumbnailers/*.thumbnailer "$HOME/.local/share/thumbnailers/" && echo "  + video / audio cover / webp previews"
+# Files 42 paints its own film holes on every video preview. A tiny add-on, loaded
+# only into Files, stops that one image from loading. Built here from source.
+if gcc -O2 -shared -fPIC -o "$HOME/.local/lib/nautilus-nofilm.so" "$R/home/.local/share/mac-thumb/src/nautilus-nofilm.c" -ldl; then
+  sed "s|/home/[^/]*/|$HOME/|" "$R/home/.local/share/dbus-1/services/org.gnome.Nautilus.service" \
+    > "$HOME/.local/share/dbus-1/services/org.gnome.Nautilus.service"
+  cp "$R/home/.local/bin/nautilus" "$HOME/.local/bin/nautilus" && chmod +x "$HOME/.local/bin/nautilus"
+  echo "  + no film holes on video previews"
+fi
+gsettings set org.gnome.nautilus.preferences show-image-thumbnails 'always'
+gsettings set org.gnome.nautilus.preferences thumbnail-limit 4096   # MB; default 50 skipped most videos
+rm -rf "$HOME/.cache/thumbnails"
+nautilus -q 2>/dev/null; killall -q nautilus
+echo "  + previews for files up to 4 GB; old previews cleared"
 fi
 
 # ---------------------------------------------------------------------
