@@ -18,6 +18,7 @@ Everything is saved here so a fresh install can be rebuilt with one command.
 | **Only speed fixes** (any Ubuntu 22.04 PC, keeps its own files/settings) | `./install.sh speed` then log out → log in |
 | **Only automatic security updates** (Ubuntu + Chrome; any Ubuntu 22.04 PC) | `./install.sh updates` |
 | **Only Files previews** (video/photo/cover-art previews, Mac style; any Ubuntu 22.04 PC) | `./install.sh previews` |
+| **Only the camera-button fix** (screenshots firing on random clicks; any Ubuntu 22.04 PC) | `./install.sh screenshot` then log out → log in |
 
 On a new PC, also make a new GitHub SSH key: `ssh-keygen -t ed25519 -C "momin-hossain"` and add `~/.ssh/id_ed25519.pub` on GitHub.
 Not stored here on purpose: SSH keys, passwords, keyring, Chrome profile, tokens, wallpapers.
@@ -31,7 +32,7 @@ Not stored here on purpose: SSH keys, passwords, keyring, Chrome profile, tokens
 |---|---|
 | Ubuntu logo (left) | Click = show desktop (minimize all) / click again = restore |
 | `↓ 120K ↑ 8K` | Live internet speed |
-| Camera icon | Screenshot an area → opens editor (draw, arrow, text) |
+| Camera icon | Screenshot an area → opens editor (draw, arrow, text). Only a full click on the icon starts it. If screenshots start by themselves while clicking around, that PC has the old button: `./install.sh screenshot` (or give Claude Code [prompts/fix-screenshot-button.md](prompts/fix-screenshot-button.md)) |
 | Server icon | **Dev Services**: Apache / MySQL switches, phpMyAdmin, htdocs |
 | Keyboard `en` / `bn` | Language switch. **Super+Space** = English ↔ Banglish (Avro) |
 | Battery | Green fill + bolt = charging, white with cut bolt = plugged in and full |

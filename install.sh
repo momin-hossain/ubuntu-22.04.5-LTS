@@ -9,6 +9,7 @@
 #    ./install.sh speed      only speed fixes - safe on any Ubuntu 22.04 PC
 #    ./install.sh updates    only automatic security updates (Ubuntu + Chrome)
 #    ./install.sh previews   only Files video/photo previews (Mac style, no film holes)
+#    ./install.sh screenshot only the camera-button fix (screenshot on a real click only)
 #
 #  When it finishes: RESTART the PC. Extensions switch on at next login.
 #  Made for Ubuntu 22.04 / GNOME 42 only.
@@ -171,6 +172,30 @@ cp "$R/home/.local/bin/trash-thumbs" "$HOME/.local/bin/" && chmod +x "$HOME/.loc
 cp "$R"/home/.config/systemd/user/trash-thumbs.{service,path} "$HOME/.config/systemd/user/"
 systemctl --user daemon-reload
 systemctl --user enable --now trash-thumbs.path >/dev/null 2>&1 && "$HOME/.local/bin/trash-thumbs" && echo "  + Trash previews"
+fi
+
+# ---------------------------------------------------------------------
+if want screenshot; then
+step "Camera button: screenshot only on a real click"
+# Old button fired on mouse PRESS, so the area selector caught the next click
+# anywhere (browsing, clicking around) as a tiny accidental screenshot.
+# Fixed button fires on press+release on the icon; snap-annotate allows one
+# selector at a time and throws away selections under 20 px.
+dpkg -s gnome-screenshot ksnip imagemagick >/dev/null 2>&1 || sudo apt install -y gnome-screenshot ksnip imagemagick
+E=.local/share/gnome-shell/extensions/screenshot-button@momen
+mkdir -p "$HOME/$E" "$HOME/.local/bin"
+cp "$R/home/$E/"* "$HOME/$E/"
+install -m 755 "$R/home/.local/bin/snap-annotate" "$HOME/.local/bin/snap-annotate"
+if ! gnome-extensions enable screenshot-button@momen 2>/dev/null; then
+  cur=$(gsettings get org.gnome.shell enabled-extensions)
+  case "$cur" in
+    *screenshot-button@momen*) ;;
+    "@as []"|"[]") gsettings set org.gnome.shell enabled-extensions "['screenshot-button@momen']" ;;
+    *) gsettings set org.gnome.shell enabled-extensions "${cur%]}, 'screenshot-button@momen']" ;;
+  esac
+fi
+echo "  + camera button fixed - log out and back in to load it"
+echo "    check later: journalctl --user -t snap-annotate -b  (one line per screenshot start)"
 fi
 
 # ---------------------------------------------------------------------
