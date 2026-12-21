@@ -1,0 +1,22 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(systemd-analyze blame *)",
+      "Bash(systemd-analyze critical-chain *)",
+      "Bash(ps -eo pid,pcpu,etime,args --sort=-pcpu)",
+      "Read(//etc/systemd/system/**)",
+      "Read(//etc/sysctl.d/**)",
+      "Bash(journalctl -b -u postgresql@18-main --no-pager)",
+      "Bash(journalctl -b -1 -n 5 --no-pager)",
+      "Read(//etc/postgresql/18/main/**)",
+      "Bash(journalctl --user -t snap-annotate -b --no-pager)",
+      "Bash(gsettings get *)",
+      "Bash(systemctl is-enabled *)",
+      "Read(//proc/sys/vm/**)",
+      "Bash(psql -V)",
+      "Bash(snap get *)",
+      "Bash(gh auth *)",
+      "Bash(bash -n install.sh)"
+    ]
+  }
+}
