@@ -19,6 +19,7 @@ Everything is saved here so a fresh install can be rebuilt with one command.
 | **Only automatic security updates** (Ubuntu + Chrome; any Ubuntu 22.04 PC) | `./install.sh updates` |
 | **Only Files previews** (video/photo/cover-art previews, Mac style; any Ubuntu 22.04 PC) | `./install.sh previews` |
 | **Only the camera-button fix** (screenshots firing on random clicks; any Ubuntu 22.04 PC) | `./install.sh screenshot` then log out → log in |
+| **Only the RAM-full freeze fix** (many VS Code / Chrome / Brave windows; any Ubuntu 22.04 PC) | `./install.sh ram`, no restart, reopen the browsers |
 
 On a new PC, also make a new GitHub SSH key: `ssh-keygen -t ed25519 -C "momin-hossain"` and add `~/.ssh/id_ed25519.pub` on GitHub.
 Not stored here on purpose: SSH keys, passwords, keyring, Chrome profile, tokens, wallpapers.
@@ -139,6 +140,8 @@ New or changed extensions only load after **log out → log in**.
 | Trash previews off | `systemctl --user disable --now trash-thumbs.path` |
 | Film-strip dots on video previews back (also brings Recent / Starred back) | `rm ~/.local/share/dbus-1/services/org.gnome.Nautilus.service ~/.local/bin/nautilus && killall nautilus` |
 | Ubuntu's default previews (no Mac style) | `rm ~/.local/share/thumbnailers/*.thumbnailer && rm -rf ~/.cache/thumbnails && killall nautilus` |
+| RAM freeze fix (zram + earlyoom) | `sudo apt remove zram-tools earlyoom && sudo systemctl enable --now systemd-oomd` |
+| Browser memory saver / "Managed by your organization" | `sudo rm /etc/opt/chrome/policies/managed/speed.json /etc/brave/policies/managed/speed.json` |
 | A speed-off widget back | `gnome-extensions enable netspeed@momen` (or `sysmon@momen`, `desktop-clocks@momen`) |
 
 Every system file the install script replaces is backed up next to it as `*.bak`.
@@ -159,6 +162,7 @@ On another Ubuntu 22.04 PC run only `./install.sh speed` (the NVIDIA fix runs wi
 | Slow boot (~7 s) | `NetworkManager-wait-online` off; network printer auto-discovery (`cups-browsed`) off |
 | Updates stealing CPU | Security updates (Ubuntu + Chrome) still install automatically, but at the lowest CPU/disk priority. Snaps once a week (Sun 12-14). Firmware checks, update popup and VS Code self-update off. Feature updates by hand: `sudo apt update && sudo apt upgrade` |
 | Slow when memory fills | zram swap reads one page at a time (`vm.page-cluster = 0` in `/etc/sysctl.d/99-zram-speed.conf`) |
+| **PC freezes at ~97% RAM** (Dec 2026, many VS Code + Chrome + Brave windows) | `./install.sh ram` (also in `speed`): **zram** = compressed swap in RAM, as big as RAM (`zram-tools`, zstd, used before the disk swapfile), `vm.swappiness = 100`. **earlyoom**: RAM < 5% and swap < 20% → closes the biggest Chrome / Brave / `node` / `next-server` process instead of the desktop hanging (never GNOME itself); replaces `systemd-oomd`. **Chrome + Brave Memory Saver** on and no running in the background (policy `speed.json`; the browsers say "Managed by your organization"). Old snap revisions removed, keep 2 (faster boot). Check: `swapon --show`, `journalctl -u earlyoom -b` |
 | Power profile | **Balanced** always (set by `charger-notify`): the CPU still turbos to 3.1 GHz under load; Performance only adds heat and fan noise (GNOME shows it in red as a warning). It now waits for plug/unplug events instead of checking every second. (Installed with `home`, not `speed`.) |
 | VS Code drawn by the CPU | `~/.vscode/argv.json` has `"disable-hardware-acceleration": true` (set while nouveau was broken). Try `false` for smoother scrolling; set back to `true` if the screen flickers. |
 

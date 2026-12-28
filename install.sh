@@ -10,6 +10,8 @@
 #    ./install.sh updates    only automatic security updates (Ubuntu + Chrome)
 #    ./install.sh previews   only Files video/photo previews (Mac style, no film holes)
 #    ./install.sh screenshot only the camera-button fix (screenshot on a real click only)
+#    ./install.sh ram        only the "PC freezes when RAM is full" fix (zram + earlyoom +
+#                            browser memory saver) - safe on any Ubuntu 22.04 PC
 #
 #  When it finishes: RESTART the PC. Extensions switch on at next login.
 #  Made for Ubuntu 22.04 / GNOME 42 only.
@@ -39,6 +41,44 @@ EOF
 # Chrome only updates through apt on Linux: let security auto-updates include it.
 echo 'Unattended-Upgrade::Origins-Pattern { "origin=Google LLC"; };' | sudo tee /etc/apt/apt.conf.d/51chrome-auto >/dev/null
 sudo systemctl enable --now apt-daily.timer apt-daily-upgrade.timer 2>/dev/null
+}
+
+ram_fix() {  # stop the PC freezing when RAM fills up (many VS Code / Chrome / Brave windows)
+# A PPA that renamed itself (e.g. ondrej/php -> "deprecated") makes apt update fail: accept it.
+sudo apt-get update -qq --allow-releaseinfo-change
+dpkg -s zram-tools earlyoom >/dev/null 2>&1 || sudo apt-get install -y zram-tools earlyoom
+
+# zram: compressed swap in RAM, as big as RAM (only uses real memory as it fills; ~3:1 for
+# browser/editor memory). Used before any disk swapfile.
+[ -f /etc/default/zramswap ] && sudo cp -n /etc/default/zramswap /etc/default/zramswap.bak
+printf 'ALGO=zstd\nPERCENT=100\nPRIORITY=100\n' | sudo tee /etc/default/zramswap >/dev/null
+sudo systemctl restart zramswap && echo "  + zram swap ($(swapon --show=NAME,SIZE --noheadings | awk '/zram/{print $2}'))"
+echo 'vm.page-cluster = 0' | sudo tee /etc/sysctl.d/99-zram-speed.conf >/dev/null
+echo 'vm.swappiness = 100' | sudo tee /etc/sysctl.d/99-zram-swappiness.conf >/dev/null
+sudo sysctl -q -p /etc/sysctl.d/99-zram-speed.conf; sudo sysctl -q -p /etc/sysctl.d/99-zram-swappiness.conf
+echo "  + swappiness 100, page-cluster 0"
+
+# earlyoom: RAM < 5% and swap < 20% -> close the biggest browser tab / node / next-server
+# right away instead of the desktop hanging. Never the desktop itself.
+[ -f /etc/default/earlyoom ] && sudo cp -n /etc/default/earlyoom /etc/default/earlyoom.bak
+echo 'EARLYOOM_ARGS="-m 5 -s 20 -r 3600 --prefer ^(chrome|brave|next-server|node)$ --avoid ^(gnome-shell|Xwayland|gdm.*|systemd.*|Xorg)$"' \
+  | sudo tee /etc/default/earlyoom >/dev/null
+sudo systemctl enable earlyoom >/dev/null 2>&1; sudo systemctl restart earlyoom && echo "  + earlyoom"
+# two OOM killers fight each other: earlyoom replaces systemd-oomd
+sudo systemctl disable --now systemd-oomd.service systemd-oomd.socket >/dev/null 2>&1; echo "  - systemd-oomd"
+
+# Chrome + Brave: Memory Saver on, no running in the background after the last window closes.
+# (Browsers then say "Managed by your organization" - normal.)
+for d in /etc/opt/chrome/policies/managed /etc/brave/policies/managed; do
+  sudo mkdir -p "$d"
+  printf '{\n  "HighEfficiencyModeEnabled": true,\n  "MemorySaverModeSavings": 1,\n  "BackgroundModeEnabled": false\n}\n' \
+    | sudo tee "$d/speed.json" >/dev/null
+done
+echo "  + Chrome / Brave memory saver (reopen the browsers)"
+
+# Fewer snap images to mount at boot: drop old disabled revisions, keep 2 from now on.
+sudo snap set system refresh.retain=2
+snap list --all | awk '/disabled/{print $1, $3}' | while read -r n r; do sudo snap remove "$n" --revision="$r" >/dev/null && echo "  - snap $n r$r"; done
 }
 
 # ---------------------------------------------------------------------
@@ -305,8 +345,17 @@ sudo systemctl daemon-reload
 echo "  + security updates (Ubuntu + Chrome) automatic, lowest priority"
 sudo snap refresh --unhold >/dev/null 2>&1; sudo snap set system refresh.timer=sun,12:00-14:00 && echo "  + snaps update once a week (Sun 12-14)"
 
-step "Speed: faster compressed swap (zram)"
-echo 'vm.page-cluster = 0' | sudo tee /etc/sysctl.d/99-zram-speed.conf >/dev/null && sudo sysctl -q -p /etc/sysctl.d/99-zram-speed.conf && echo "  + vm.page-cluster = 0"
+step "Speed: no freezing when RAM is full (zram + earlyoom + browser memory saver)"
+ram_fix
+fi
+
+# ---------------------------------------------------------------------
+if [ "$PART" = ram ]; then   # already part of "speed" and "all"
+step "No freezing when RAM is full (zram + earlyoom + browser memory saver)"
+ram_fix
+echo; swapon --show; systemctl is-active zramswap earlyoom
+echo " Done. No restart needed. Close and reopen Chrome / Brave."
+exit 0
 fi
 
 # ---------------------------------------------------------------------
